@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Aya SuDuKaWa | Active Portal</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap');
+        
+        html { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; }
+        * { transition: all 0.5s cubic-bezier(0.22, 1, 0.36, 1); -webkit-tap-highlight-color: transparent; }
+        
+        body { 
+            background-color: #ffffff; color: #000; font-family: 'Inter', sans-serif; 
+            overflow-x: hidden; display: flex; flex-direction: column; min-height: 100vh;
+        }
+
+        main { flex: 1 0 auto; }
+        
+        .page { display: none; opacity: 0; transform: translateY(10px); will-change: transform, opacity; }
+        .page.active { display: block; animation: pageIn 0.5s forwards; }
+        @keyframes pageIn { to { opacity: 1; transform: translateY(0); } }
+
+        #sidebar { 
+            position: fixed; top: 0; left: -320px; width: 320px; height: 100%; 
+            background: #fff; z-index: 1001; border-right: 1px solid #f0f0f0;
+        }
+        #sidebar.open { transform: translateX(320px); box-shadow: 20px 0 50px rgba(0,0,0,0.05); }
+        
+        .overlay { 
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+            background: rgba(255,255,255,0.7); z-index: 1000; display: none; backdrop-filter: blur(8px);
+        }
+
+        .post-card { border-radius: 24px; margin-bottom: 3.5rem; }
+        .post-img { 
+            width: 100%; border-radius: 24px; object-fit: cover; aspect-ratio: 16/9; 
+            filter: grayscale(100%); transform: scale(1.01);
+        }
+        .post-card:hover .post-img { filter: grayscale(0%); transform: scale(1.03); }
+
+        .btn-press:active { transform: scale(0.95); }
+
+        /* Link style trong nội dung bài viết */
+        .content-link {
+            color: #3b82f6;
+            text-decoration: underline;
+            font-weight: 600;
+            word-break: break-all;
+        }
+        .content-link:hover { color: #ec4899; }
+
+        .sakura { 
+            position: fixed; top: -10%; z-index: 9999; pointer-events: none; 
+            background: #ffb7c5; border-radius: 50% 0 50% 0; animation: fall linear infinite; opacity: 0.4;
+        }
+        @keyframes fall { 0% { top: -10%; transform: rotate(0deg); } 100% { top: 110%; transform: rotate(360deg) translateX(50px); } }
+
+        footer { flex-shrink: 0; background: #000; color: #fff; }
+    </style>
+</head>
+<body>
+
+    <div id="sakura-container"></div>
+    <div class="overlay" id="overlay" onclick="toggleMenu(false)"></div>
+
+    <nav id="sidebar">
+        <div class="p-10 border-b flex justify-between items-center">
+            <span class="font-extrabold italic text-2xl tracking-tighter">AYA.SYS</span>
+            <div class="cursor-pointer p-2" onclick="toggleMenu(false)"><i class="fas fa-times text-xl"></i></div>
+        </div>
+        <div class="p-6 space-y-4">
+            <div onclick="showPage('home')" class="p-5 hover:bg-black hover:text-white rounded-2xl cursor-pointer flex items-center gap-4 btn-press">
+                <i class="fas fa-home text-pink-400"></i> <span class="font-bold">Trang chủ</span>
+            </div>
+            <div id="btn-nav-auth" onclick="showPage('auth')" class="p-5 hover:bg-black hover:text-white rounded-2xl cursor-pointer flex items-center gap-4 btn-press">
+                <i class="fas fa-user-shield text-pink-400"></i> <span class="font-bold">Xác minh ID</span>
+            </div>
+            <div id="admin-tools" class="hidden space-y-2 border-t pt-6 mt-4">
+                <div onclick="showPage('post')" class="p-5 bg-gray-50 hover:bg-pink-500 hover:text-white rounded-2xl cursor-pointer font-bold flex items-center gap-4 btn-press">
+                    <i class="fas fa-edit"></i> Đăng bản tin
+                </div>
+            </div>
+            <div id="btn-logout" class="hidden p-5 text-red-500 hover:bg-red-50 rounded-2xl cursor-pointer font-bold flex items-center gap-4 mt-8 btn-press" onclick="logout()">
+                <i class="fas fa-power-off"></i> Thoát
+            </div>
+        </div>
+    </nav>
+
+    <header class="p-6 md:p-8 sticky top-0 bg-white/80 backdrop-blur-md z-50 border-b border-gray-50">
+        <div class="container mx-auto flex justify-between items-center max-w-5xl">
+            <div class="cursor-pointer btn-press p-2" onclick="toggleMenu(true)"><i class="fas fa-bars text-xl"></i></div>
+            <div class="text-center select-none">
+                <h1 class="font-extrabold italic text-2xl md:text-3xl tracking-tighter uppercase leading-none">AYA SuDuKaWa</h1>
+                <span id="user-display" class="text-[8px] uppercase tracking-[0.4em] text-gray-400 mt-2 block font-black">Portal System</span>
+            </div>
+            <div class="btn-press cursor-pointer p-2" onclick="toggleSearch()"><i class="fas fa-search text-xl"></i></div>
+        </div>
+        <div id="search-bar" class="hidden container mx-auto max-w-5xl mt-4 px-4">
+            <input type="text" id="search-input" onkeyup="searchPosts()" placeholder="Tìm nội dung..." class="w-full p-4 text-lg font-light outline-none bg-gray-50 rounded-xl">
+        </div>
+    </header>
+
+    <main class="container mx-auto px-6 max-w-3xl py-10">
+        <section id="page-home" class="page active">
+            <div id="feed" class="space-y-12"></div>
+            <div id="pagination" class="flex justify-center gap-3 mt-16"></div>
+        </section>
+
+        <section id="page-auth" class="page py-6 max-w-md mx-auto">
+            <div class="flex gap-8 mb-12 justify-center">
+                <button onclick="switchAuth(true)" id="tab-login" class="font-extrabold text-2xl transition-all">LOGIN</button>
+                <button onclick="switchAuth(false)" id="tab-reg" class="font-extrabold text-2xl opacity-20 transition-all">JOIN</button>
+            </div>
+            <div class="bg-white border border-gray-100 p-8 rounded-[35px] shadow-sm space-y-6">
+                <input type="text" id="auth-user" placeholder="ID" class="w-full p-4 bg-gray-50 rounded-xl outline-none">
+                <input type="password" id="auth-pass" placeholder="Password" class="w-full p-4 bg-gray-50 rounded-xl outline-none">
+                <div class="flex items-center gap-4 bg-pink-50 p-4 rounded-2xl">
+                    <div id="captcha-text" class="bg-black text-white px-5 py-2 rounded-xl font-black text-lg"></div>
+                    <input type="text" id="auth-captcha" placeholder="?" class="flex-1 p-2 bg-transparent text-lg border-none outline-none">
+                </div>
+                <button onclick="processAuth()" class="w-full bg-black text-white py-5 font-bold rounded-2xl uppercase tracking-widest text-xs btn-press">Verify</button>
+            </div>
+        </section>
+
+        <section id="page-post" class="page py-6">
+            <h2 class="text-3xl font-extrabold mb-8 italic uppercase">Create Broadcast</h2>
+            <div class="space-y-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <input type="text" id="post-title" placeholder="Title" class="p-4 bg-gray-50 rounded-xl outline-none">
+                    <input type="text" id="post-img" placeholder="Image URL" class="p-4 bg-gray-50 rounded-xl outline-none">
+                    <input type="text" id="post-code" placeholder="Secret Code" class="p-4 bg-gray-50 rounded-xl outline-none text-pink-500 font-bold">
+                    <input type="text" id="post-link" placeholder="Mã nguồn Link" class="p-4 bg-gray-50 rounded-xl outline-none text-blue-500 italic">
+                </div>
+                <textarea id="post-desc" placeholder="Nội dung truyền phát... (Có thể dán link trực tiếp vào đây)" class="w-full h-64 p-8 rounded-[30px] bg-gray-50 outline-none focus:bg-white border border-transparent focus:border-gray-100"></textarea>
+                <button onclick="savePost()" class="w-full bg-black text-white py-6 font-black rounded-full uppercase tracking-widest btn-press shadow-xl">Push Data</button>
+            </div>
+        </section>
+    </main>
+
+    <footer class="py-16 px-10">
+        <div class="container mx-auto max-w-5xl text-center">
+            <h3 class="font-extrabold text-2xl italic tracking-tighter uppercase mb-4">Aya SuDuKaWa</h3>
+            <p class="text-gray-500 text-xs font-light">© 2026 Secure Data Center. All rights reserved.</p>
+            <div class="flex justify-center mt-8">
+                <a href="https://t.me/+7vTmohOH4UE3NGFl" target="_blank" class="w-14 h-14 flex items-center justify-center bg-white text-black text-2xl rounded-2xl btn-press shadow-md hover:bg-blue-400 hover:text-white"><i class="fab fa-telegram-plane"></i></a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        const ADMIN_USER = "aya";
+        const ADMIN_PASS = "1711";
+        let isLoginTab = true, captchaCode = "", currentPage = 1, postsPerPage = 4;
+        let posts = JSON.parse(localStorage.getItem('aya_db_v3')) || [];
+        let users = JSON.parse(localStorage.getItem('aya_users_v3')) || [];
+
+        // Hàm tự động nhận diện và gắn thẻ <a> cho link
+        function linkify(text) {
+            const urlPattern = /(\b(https?|ftp|file):\/\/[-A-Z0-9+&@#\/%?=~_|!:,.;]*[-A-Z0-9+&@#\/%=~_|])/ig;
+            return text.replace(urlPattern, function(url) {
+                return `<a href="${url}" target="_blank" class="content-link">${url} <i class="fas fa-external-link-alt text-[10px]"></i></a>`;
+            });
+        }
+
+        function createSakura() {
+            const container = document.getElementById('sakura-container');
+            const petal = document.createElement('span');
+            petal.className = 'sakura';
+            const size = Math.random() * 5 + 5 + 'px';
+            petal.style.width = size; petal.style.height = size;
+            petal.style.left = Math.random() * 100 + 'vw';
+            petal.style.animationDuration = Math.random() * 5 + 5 + 's';
+            container.appendChild(petal);
+            setTimeout(() => petal.remove(), 10000);
+        }
+        setInterval(createSakura, 1000);
+
+        function generateCaptcha() {
+            const a = Math.floor(Math.random() * 10), b = Math.floor(Math.random() * 10);
+            captchaCode = (a + b).toString();
+            document.getElementById('captcha-text').innerText = `${a}+${b}`;
+        }
+
+        function showPage(id) {
+            const pages = document.querySelectorAll('.page');
+            pages.forEach(p => { p.classList.remove('active'); p.style.display = 'none'; });
+            const target = document.getElementById('page-' + id);
+            if(target) { target.style.display = 'block'; setTimeout(() => target.classList.add('active'), 20); }
+            if (id === 'auth') generateCaptcha();
+            if (id === 'home') renderFeed();
+            toggleMenu(false);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function toggleMenu(show) {
+            const side = document.getElementById('sidebar'), over = document.getElementById('overlay');
+            side.classList.toggle('open', show);
+            over.style.display = show ? 'block' : 'none';
+        }
+
+        function switchAuth(login) {
+            isLoginTab = login;
+            document.getElementById('tab-login').style.opacity = login ? "1" : "0.2";
+            document.getElementById('tab-reg').style.opacity = login ? "0.2" : "1";
+            generateCaptcha();
+        }
+
+        function processAuth() {
+            const u = document.getElementById('auth-user').value.trim();
+            const p = document.getElementById('auth-pass').value.trim();
+            const c = document.getElementById('auth-captcha').value.trim();
+            if (!u || !p || !c) return Swal.fire('Error', 'Missing fields', 'warning');
+            if (c !== captchaCode) { Swal.fire('Error', 'Wrong Captcha', 'error'); generateCaptcha(); return; }
+            if (isLoginTab) {
+                if (u === ADMIN_USER && p === ADMIN_PASS) {
+                    sessionStorage.setItem('aya_session', JSON.stringify({ username: u, role: 'admin' }));
+                    Swal.fire({ icon: 'success', title: 'ADMIN VERIFIED', showConfirmButton: false, timer: 1000 }).then(() => location.reload());
+                } else {
+                    const user = users.find(x => x.username === u && x.password === p);
+                    if (user) { sessionStorage.setItem('aya_session', JSON.stringify(user)); location.reload(); }
+                    else Swal.fire('Error', 'Failed Login', 'error');
+                }
+            } else {
+                if (u === ADMIN_USER || users.find(x => x.username === u)) return Swal.fire('Error', 'ID Taken', 'error');
+                users.push({ username: u, password: p });
+                localStorage.setItem('aya_users_v3', JSON.stringify(users));
+                Swal.fire('Success', 'Registered', 'success');
+                switchAuth(true);
+            }
+        }
+
+        function checkSession() {
+            const session = JSON.parse(sessionStorage.getItem('aya_session'));
+            if (session) {
+                document.getElementById('user-display').innerText = `ID: ${session.username}`;
+                document.getElementById('btn-nav-auth').classList.add('hidden');
+                document.getElementById('btn-logout').classList.remove('hidden');
+                if (session.username === ADMIN_USER) document.getElementById('admin-tools').classList.remove('hidden');
+            }
+        }
+
+        function logout() { sessionStorage.removeItem('aya_session'); location.reload(); }
+
+        function savePost() {
+            const title = document.getElementById('post-title').value;
+            const code = document.getElementById('post-code').value;
+            if(!title || !code) return Swal.fire('Error', 'Input Title/Code', 'warning');
+            const post = {
+                id: Date.now(), title, 
+                img: document.getElementById('post-img').value || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe',
+                code, link: document.getElementById('post-link').value || '#',
+                desc: document.getElementById('post-desc').value,
+                date: new Date().toLocaleDateString('vi-VN')
+            };
+            posts.unshift(post);
+            localStorage.setItem('aya_db_v3', JSON.stringify(posts));
+            Swal.fire('Success', 'Published', 'success');
+            showPage('home');
+        }
+
+        function renderFeed(data = null) {
+            const source = data || posts;
+            const feed = document.getElementById('feed');
+            if(!feed) return;
+            const start = (currentPage - 1) * postsPerPage;
+            const currentPosts = source.slice(start, start + postsPerPage);
+            if (source.length === 0) { feed.innerHTML = `<div class="py-20 text-center text-gray-300 italic tracking-widest">NO DATA</div>`; return; }
+
+            feed.innerHTML = currentPosts.map(p => `
+                <article class="post-card group">
+                    <div class="overflow-hidden rounded-[30px] mb-6 shadow-sm"><img src="${p.img}" class="post-img" loading="lazy"></div>
+                    <h2 class="font-extrabold text-2xl md:text-3xl mb-4 italic uppercase tracking-tighter">${p.title}</h2>
+                    <div class="flex items-center gap-4 text-[9px] font-black text-gray-400 mb-6 tracking-widest">
+                        <span class="bg-black text-white px-3 py-1 rounded-md uppercase">Locked Content</span>
+                        <span>DATE: ${p.date}</span>
+                    </div>
+                    
+                    <div id="lock-${p.id}" class="bg-gray-50 p-8 rounded-[35px] border border-gray-100 shadow-inner">
+                        <a href="${p.link}" target="_blank" class="text-pink-500 text-xs block mb-8 font-bold italic underline underline-offset-4">CLICK ĐỂ LẤY MÃ XÁC MINH -></a>
+                        <div class="flex flex-col md:flex-row gap-4">
+                            <input type="text" id="in-${p.id}" placeholder="Nhập mã mở khóa..." class="flex-1 p-4 rounded-2xl outline-none font-bold text-center md:text-left">
+                            <button onclick="unlock(${p.id}, '${p.code}')" class="bg-black text-white px-10 py-4 text-[10px] font-black rounded-2xl btn-press shadow-lg">XÁC NHẬN</button>
+                        </div>
+                    </div>
+                    
+                    <div id="text-${p.id}" class="hidden mt-6 bg-gray-50 rounded-[40px] overflow-hidden border border-gray-100 shadow-sm animate-fade-in">
+                        <div class="bg-black p-4 px-8 flex justify-between items-center">
+                            <span class="text-white text-[10px] font-black tracking-widest uppercase">Verified Broadcast</span>
+                            <i class="fas fa-check-circle text-green-400"></i>
+                        </div>
+                        <div class="p-8 md:p-10 text-gray-800 leading-relaxed text-lg font-light">
+                            ${linkify(p.desc).replace(/\n/g, '<br>')}
+                            ${(JSON.parse(sessionStorage.getItem('aya_session')) || {}).username === ADMIN_USER ? 
+                                `<button onclick="deletePost(${p.id})" class="text-red-500 text-[10px] mt-12 font-black border-b border-red-100 uppercase">Gỡ dữ liệu</button>` : ''}
+                        </div>
+                    </div>
+                </article>
+            `).join('');
+            renderPagination(source.length);
+        }
+
+        function unlock(id, code) {
+            const input = document.getElementById('in-'+id).value;
+            if (input === code) {
+                const lockEl = document.getElementById('lock-'+id);
+                lockEl.style.opacity = '0';
+                lockEl.style.transform = 'translateY(10px)';
+                setTimeout(() => {
+                    lockEl.classList.add('hidden');
+                    const textEl = document.getElementById('text-'+id);
+                    textEl.classList.remove('hidden');
+                    textEl.style.animation = 'pageIn 0.6s forwards';
+                }, 400);
+            } else Swal.fire('Error', 'Invalid Verification Code', 'error');
+        }
+
+        function renderPagination(total) {
+            const totalPages = Math.ceil(total / postsPerPage);
+            const container = document.getElementById('pagination');
+            if(!container) return;
+            container.innerHTML = '';
+            for(let i=1; i<=totalPages; i++) {
+                container.innerHTML += `<button onclick="goToPage(${i})" class="w-10 h-10 rounded-xl border ${i===currentPage ? 'bg-black text-white border-black shadow-lg' : 'bg-white border-gray-100'} font-bold btn-press">${i}</button>`;
+            }
+        }
+
+        function goToPage(p) { currentPage = p; renderFeed(); window.scrollTo({top: 0, behavior: 'smooth'}); }
+
+        function deletePost(id) {
+            Swal.fire({ title: 'Delete?', icon: 'warning', showCancelButton: true, confirmButtonColor: '#000' }).then((r) => {
+                if (r.isConfirmed) { posts = posts.filter(x => x.id !== id); localStorage.setItem('aya_db_v3', JSON.stringify(posts)); renderFeed(); }
+            });
+        }
+
+        function toggleSearch() { 
+            const bar = document.getElementById('search-bar');
+            bar.classList.toggle('hidden');
+            if(!bar.classList.contains('hidden')) document.getElementById('search-input').focus();
+        }
+
+        function searchPosts() {
+            const key = document.getElementById('search-input').value.toLowerCase();
+            renderFeed(posts.filter(p => p.title.toLowerCase().includes(key)));
+        }
+
+        window.onload = () => { checkSession(); renderFeed(); generateCaptcha(); };
+    </script>
+</body>
+                                                                                 </html>
